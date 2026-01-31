@@ -18,28 +18,36 @@ if (args.includes("--help") || args.includes("-h")) {
 OpenAPI Schema Model Context Protocol Server
 
 Usage: 
-  node index.mjs [path/to/openapi.yaml]
+  node index.mjs [path-or-url]
 
 Arguments:
-  path/to/openapi.yaml  Path to the OpenAPI schema file (JSON or YAML) (optional)
-                       If not provided, defaults to openapi.yaml
+  path-or-url  Path to a local OpenAPI file (JSON or YAML), or URL to a remote schema (optional).
+               If not provided, defaults to openapi.yaml
 
 Examples:
-  node index.mjs # Uses default openapi.yaml
-  node index.mjs ../petstore.json # Uses petstore OpenAPI spec
+  node index.mjs
+  node index.mjs ../petstore.json
   node index.mjs /absolute/path/to/api-schema.yaml
+  node index.mjs https://example.com/openapi.yaml
+  node index.mjs https://petstore3.swagger.io/api/v3/openapi.json
   `);
   process.exit(0);
 }
 
 const schemaArg = args[0];
 
+/** Returns true if the given string looks like an HTTP(S) URL. */
+const isUrl = (s) => typeof s === "string" && /^https?:\/\//i.test(s.trim());
+
 const loadSchema = async () => {
-  // Default to openapi.yaml if no argument provided
-  const schemaPath = resolve(schemaArg ?? "openapi.yaml");
+  const defaultPath = "openapi.yaml";
+  const schemaInput = schemaArg ?? defaultPath;
 
   try {
-    // Parse and validate the OpenAPI document
+    if (isUrl(schemaInput)) {
+      return await SwaggerParser.validate(schemaInput.trim(), { validate: { schema: false } });
+    }
+    const schemaPath = resolve(schemaInput);
     return await SwaggerParser.validate(schemaPath, { validate: { schema: false } });
   } catch (error) {
     console.error(`Error loading schema: ${error.message}`);
@@ -49,14 +57,23 @@ const loadSchema = async () => {
 
 const openApiDoc = await loadSchema();
 
-// Extract schema name from file path or from the OpenAPI info
+// Extract schema name from OpenAPI info, or from path/URL (e.g. path/to/openapi.yaml or https://host/spec.json)
 const schemaName =
   openApiDoc.info?.title ||
   (schemaArg
-    ? schemaArg
-        .split("/")
-        .pop()
-        .replace(/\.(yaml|json)$/i, "")
+    ? (() => {
+        const s = schemaArg.trim();
+        if (isUrl(s)) {
+          try {
+            const pathname = new URL(s).pathname;
+            const base = pathname.split("/").filter(Boolean).pop() || "openapi";
+            return base.replace(/\.(yaml|yml|json)$/i, "") || "openapi";
+          } catch {
+            return "openapi";
+          }
+        }
+        return s.split("/").pop().replace(/\.(yaml|yml|json)$/i, "") || "openapi";
+      })()
     : "openapi");
 
 const server = new McpServer({

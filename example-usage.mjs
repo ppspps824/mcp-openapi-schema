@@ -7,12 +7,15 @@ import { fileURLToPath } from "url";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
-// Set up the MCP client to communicate with our server
+// Set up the MCP client to communicate with our server.
+// You can pass a local path (YAML/JSON) or a URL:
+//   args: [resolve(__dirname, "index.mjs"), resolve(__dirname, "./sample-petstore.yaml")]
+//   args: [resolve(__dirname, "index.mjs"), "https://petstore3.swagger.io/api/v3/openapi.json"]
 const transport = new StdioClientTransport({
   command: "node",
   args: [
     resolve(__dirname, "index.mjs"),
-    resolve(__dirname, "./sample-petstore.yaml")
+    resolve(__dirname, "./sample-petstore.yaml"),
   ],
 });
 
